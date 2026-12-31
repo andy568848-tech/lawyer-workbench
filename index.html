@@ -1,6 +1,81 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script>
+(function () {
+  if (window.__HOT_UPDATE_BOOTSTRAPPED__) return;
+  window.__HOT_UPDATE_BOOTSTRAPPED__ = true;
+
+  async function bootHotUpdate() {
+    const tauri = window.__TAURI__;
+    if (!tauri || !tauri.core) return;
+    try {
+      const html = await tauri.core.invoke('ui_get_hot_update');
+      if (html && typeof html === 'string' && !window.__HOT_UPDATE_APPLIED__) {
+        window.__HOT_UPDATE_APPLIED__ = true;
+        document.open();
+        document.write(html);
+        document.close();
+      }
+    } catch (e) {
+      console.warn('读取本地热更新失败，继续使用内置版本:', e);
+    }
+  }
+
+  window.importLocalHotUpdate = async function () {
+    const tauri = window.__TAURI__;
+    if (!tauri || !tauri.core || !tauri.dialog) {
+      alert('当前环境不支持本地热更新');
+      return;
+    }
+    try {
+      const selected = await tauri.dialog.open({
+        multiple: false,
+        title: '选择本地界面更新文件 (.html)',
+        filters: [{ name: 'HTML 更新包', extensions: ['html', 'htm'] }]
+      });
+      if (!selected) return;
+      const filePath = Array.isArray(selected) ? selected[0] : selected;
+      await tauri.core.invoke('ui_import_hot_update', { sourcePath: filePath });
+      alert('本地更新导入成功，即将刷新生效！');
+      window.location.reload();
+    } catch (e) {
+      alert('导入更新失败：' + e);
+    }
+  };
+
+  window.resetLocalHotUpdate = async function () {
+    const tauri = window.__TAURI__;
+    if (!tauri || !tauri.core) return;
+    if (!confirm('确定要恢复到安装包内置的原始界面吗？')) return;
+    try {
+      await tauri.core.invoke('ui_reset_hot_update');
+      window.location.reload();
+    } catch (e) {
+      alert('恢复失败：' + e);
+    }
+  };
+
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && e.shiftKey && e.altKey && e.key.toLowerCase() === 'r') {
+      window.resetLocalHotUpdate();
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', function () {
+    if (document.getElementById('hot-update-fab')) return;
+    const btn = document.createElement('button');
+    btn.id = 'hot-update-fab';
+    btn.textContent = '⚡ 导入本地更新';
+    btn.title = '选择新版 .html 文件 1 秒热更新（Ctrl+Shift+Alt+R 恢复原版）';
+    btn.style.cssText = 'position:fixed;right:16px;bottom:14px;z-index:99999;padding:6px 12px;border-radius:999px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.82);color:#e2e8f0;font-size:12px;cursor:pointer;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,0.2);';
+    btn.onclick = window.importLocalHotUpdate;
+    document.body.appendChild(btn);
+  });
+
+  bootHotUpdate();
+})();
+</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>律师个人工作台 · Legal Workspace</title>
