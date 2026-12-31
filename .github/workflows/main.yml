@@ -1,0 +1,78 @@
+name: Build & Release Windows Pro (with Auto-Updater)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Configure Updater endpoint & public key
+        shell: pwsh
+        env:
+          PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          PRIVKEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          REPO: ${{ github.repository }}
+        run: |
+          $confPath = "src-tauri/tauri.conf.json"
+          $json = Get-Content $confPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          $json.plugins.updater.endpoints = @("https://github.com/$env:REPO/releases/latest/download/latest.json")
+          if ([string]::IsNullOrWhiteSpace($env:PUBKEY) -or [string]::IsNullOrWhiteSpace($env:PRIVKEY)) {
+            Write-Host "Signing secrets not yet set; building unsigned installer."
+            $json.bundle.createUpdaterArtifacts = $false
+            $json.plugins.updater.pubkey = ""
+          } else {
+            Write-Host "Signing secrets detected; enabling signed Auto-Updater."
+            $json.bundle.createUpdaterArtifacts = $true
+            $json.plugins.updater.pubkey = $env:PUBKEY.Trim()
+          }
+          $json | ConvertTo-Json -Depth 10 | Set-Content $confPath -Encoding UTF8
+
+      - name: Install frontend dependencies & TypeScript check
+        run: |
+          npm install
+          npx tsc --noEmit
+
+      - name: Build Tauri Windows Installer & Publish Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Legal Workspace Pro v__VERSION__"
+          releaseBody: "衡律 · 执业律师个人工作台 V6.0 Pro 正式版。"
+          releaseDraft: false
+          prerelease: false
+
+      - name: Upload Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegalWorkspacePro-Windows-Installer
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/legal-workspace-pro.exe
