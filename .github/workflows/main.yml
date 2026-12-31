@@ -110,6 +110,37 @@ jobs:
           releaseBody: "衡律 · 执业律师个人工作台 V6.0 Pro 正式版。"
           releaseDraft: false
           prerelease: false
+includeUpdaterJson: true
+
+      - name: Ensure latest.json is published
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $ver = $conf.version
+          $tag = "v$ver"
+          $sigFile = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe.sig" | Select-Object -First 1
+          if ($sigFile) {
+            $sig = (Get-Content $sigFile.FullName -Raw -Encoding UTF8).Trim()
+            $rel = gh release view $tag --json assets | ConvertFrom-Json
+            $exeAsset = $rel.assets | Where-Object { $_.name -like "*-setup.exe" } | Select-Object -First 1
+            if ($exeAsset) {
+              $obj = @{
+                version = $ver
+                notes = "Legal Workspace Pro v$ver"
+                pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+                platforms = @{
+                  "windows-x86_64" = @{
+                    signature = $sig
+                    url = $exeAsset.url
+                  }
+                }
+              }
+              $obj | ConvertTo-Json -Depth 5 | Set-Content "latest.json" -Encoding UTF8
+              gh release upload $tag latest.json --clobber
+            }
+          }
 
       - name: Upload Installer Artifact
         uses: actions/upload-artifact@v4
