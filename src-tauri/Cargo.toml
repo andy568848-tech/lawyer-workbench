@@ -1,0 +1,39 @@
+[package]
+name = "legal-workspace-pro"
+version = "6.0.0"
+description = "衡律 · 执业律师个人工作台（商业级 Tauri + SQLite 桌面版）"
+authors = ["Legal Workspace"]
+edition = "2021"
+
+[lib]
+name = "legal_workspace_pro_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+chrono = { version = "0.4", features = ["serde"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+quick-xml = "0.36"
+encoding_rs = "0.8"
+pdf-extract = "0.7"
+aes-gcm = "0.10"
+pbkdf2 = { version = "0.12", features = ["simple"] }
+sha2 = "0.10"
+rand = "0.8"
+base64 = "0.22"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+percent-encoding = "2"
+mime_guess = "2"
