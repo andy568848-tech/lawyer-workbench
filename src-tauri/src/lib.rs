@@ -154,6 +154,49 @@ async fn ai_chat_proxy(
     security::call_deepseek_proxy(&db.data_dir, req).await
 }
 
+// ================= 本地界面热更新命令 =================
+
+#[tauri::command]
+fn ui_get_hot_update(db: State<'_, DbState>) -> Result<Option<String>, String> {
+    let path = db.data_dir.join("hot_update.html");
+    if !path.exists() {
+        return Ok(None);
+    }
+    let html = fs::read_to_string(&path).map_err(|e| format!("读取热更新文件失败: {e}"))?;
+    if html.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(html))
+}
+
+#[tauri::command]
+fn ui_import_hot_update(db: State<'_, DbState>, source_path: String) -> Result<Value, String> {
+    let content = fs::read_to_string(&source_path)
+        .map_err(|e| format!("读取更新文件失败: {e}"))?;
+    if !content.contains("<html") && !content.contains("<!DOCTYPE") && !content.contains("<body") {
+        return Err("所选文件不是有效的 HTML 界面更新包".to_string());
+    }
+    let target = db.data_dir.join("hot_update.html");
+    let backup = db.data_dir.join("hot_update.bak.html");
+    if target.exists() {
+        let _ = fs::copy(&target, &backup);
+    }
+    fs::write(&target, content).map_err(|e| format!("保存热更新文件失败: {e}"))?;
+    Ok(json!({
+        "ok": true,
+        "savedPath": target.to_string_lossy()
+    }))
+}
+
+#[tauri::command]
+fn ui_reset_hot_update(db: State<'_, DbState>) -> Result<Value, String> {
+    let target = db.data_dir.join("hot_update.html");
+    if target.exists() {
+        fs::remove_file(&target).map_err(|e| format!("移除热更新文件失败: {e}"))?;
+    }
+    Ok(json!({ "ok": true }))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -193,6 +236,9 @@ pub fn run() {
             import_encrypted_backup,
             ai_save_credentials,
             ai_chat_proxy,
+            ui_get_hot_update,
+            ui_import_hot_update,
+            ui_reset_hot_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Legal Workspace Pro");
